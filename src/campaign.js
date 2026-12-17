@@ -372,16 +372,16 @@ for(const el of [hint,notice,hud,$('#equipment')])new MutationObserver(()=>{if(!
 
 const mobile=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0&&/iPhone|iPad|Android/i.test(navigator.userAgent);
 const touch=document.querySelector('#touch');
-function syncTouch(){touch.style.display=mobile&&active&&!ended?'block':'none';if(!active)keys={};}
+function syncTouch(){touch.style.display=mobile&&active&&!ended?'block':'none';if(!active){keys={};$('#knob').style.transform='';$('#stick').classList.remove('sprinting');}}
 function startInput(){if(!mobile){renderer.domElement.requestPointerLock();return;}active=!ended;menu.style.display=active?'none':'grid';syncTouch();}
-if(mobile){document.body.classList.add('mobile');$('#quality').value='low';$('#reduced').checked=true;applySettings();document.querySelector('#menu .controls').textContent='Joystick to move • Swipe right side to look • USE to interact • RUN toggles sprint';
+if(mobile){document.body.classList.add('mobile');$('#quality').value='low';$('#reduced').checked=true;applySettings();document.querySelector('#menu .controls').textContent='Joystick to move • Push farther forward to sprint • Swipe right to look • USE to interact';
 const emit=(code,key='')=>{document.dispatchEvent(new KeyboardEvent('keydown',{code,key,bubbles:true}));document.dispatchEvent(new KeyboardEvent('keyup',{code,key,bubbles:true}));};
 for(const b of touch.querySelectorAll('[data-key]'))b.addEventListener('pointerdown',e=>{e.preventDefault();emit(b.dataset.key)});
 $('#pauseTouch').onclick=()=>{active=false;syncTouch();menu.style.display='grid';menu.querySelector('h1').textContent='PAUSED';$('#start').textContent='RESUME';updateContinue();if(audio)audio.suspend();};
-$('#runTouch').onclick=()=>{keys.ShiftLeft=!keys.ShiftLeft;$('#runTouch').style.background=keys.ShiftLeft?'#627f65':'#101b1dcc'};
+
 let sid=null,lid=null,lx=0,ly=0;const stick=$('#stick'),knob=$('#knob'),look=$('#look');
-function moveStick(e){const r=stick.getBoundingClientRect();let x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;const d=Math.hypot(x,y);if(d>40){x*=40/d;y*=40/d}knob.style.transform=`translate(${x}px,${y}px)`;keys.KeyW=y<-9;keys.KeyS=y>9;keys.KeyA=x<-9;keys.KeyD=x>9;}
-stick.onpointerdown=e=>{sid=e.pointerId;stick.setPointerCapture(sid);moveStick(e)};stick.onpointermove=e=>{if(e.pointerId===sid)moveStick(e)};stick.onpointerup=stick.onpointercancel=e=>{if(e.pointerId!==sid)return;sid=null;knob.style.transform='';keys.KeyW=keys.KeyA=keys.KeyS=keys.KeyD=false;};
+function moveStick(e){const r=stick.getBoundingClientRect(),radius=Math.max(1,r.width*.36);let x=(e.clientX-r.left-r.width/2)/radius,y=(e.clientY-r.top-r.height/2)/radius;const d=Math.hypot(x,y);if(d>1){x/=d;y/=d}knob.style.transform=`translate(${x*radius}px,${y*radius}px)`;keys.KeyW=y<-.225;keys.KeyS=y>.225;keys.KeyA=x<-.225;keys.KeyD=x>.225;keys.ShiftLeft=keys.KeyW&&y<-.78;stick.classList.toggle('sprinting',keys.ShiftLeft);}
+stick.onpointerdown=e=>{if(sid!==null)return;sid=e.pointerId;stick.setPointerCapture(sid);moveStick(e)};stick.onpointermove=e=>{if(e.pointerId===sid)moveStick(e)};stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(e.pointerId!==sid)return;sid=null;knob.style.transform='';keys.KeyW=keys.KeyA=keys.KeyS=keys.KeyD=keys.ShiftLeft=false;stick.classList.remove('sprinting');};
 look.onpointerdown=e=>{lid=e.pointerId;lx=e.clientX;ly=e.clientY;look.setPointerCapture(lid)};look.onpointermove=e=>{if(e.pointerId!==lid||!active)return;yaw-=(e.clientX-lx)*.005*Number($('#sens').value)/100;pitch=Math.max(-1.4,Math.min(1.4,pitch-(e.clientY-ly)*.005*Number($('#sens').value)/100));lx=e.clientX;ly=e.clientY;camera.rotation.set(pitch,yaw,0)};look.onpointerup=look.onpointercancel=e=>{if(e.pointerId===lid)lid=null};
 const digits=$('#digits');digits.hidden=false;digits.style.display='none';for(let i=0;i<10;i++){const b=document.createElement('button');b.textContent=i;b.onpointerdown=e=>{e.preventDefault();emit('Digit'+i,String(i))};digits.append(b)};setInterval(()=>{digits.style.display=active&&chapter===3&&elapsed<codeUntil?'grid':'none'},100);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&active)$('#pauseTouch').click()});}
@@ -510,3 +510,6 @@ window.addEventListener('keydown',e=>{
  e.preventDefault();e.stopImmediatePropagation();
  const url=new URL(location.href);url.searchParams.set('qa',e.code.slice(-1));location.href=url.href;
 },true);
+
+// Touch-only UI feedback; desktop controls are unchanged.
+if(mobile){const controlsDraw=draw;draw=function(){controlsDraw();const a=$('#actions');a.style.visibility=introDone&&!tutorialOpen&&!dying?'visible':'hidden';$('#stick').style.visibility=introDone&&!tutorialOpen&&!dying?'visible':'hidden';a.querySelector('[data-key="KeyF"]').classList.toggle('selected',flash.visible);a.querySelector('[data-key="KeyC"]').classList.toggle('selected',crouch);a.querySelector('[data-key="KeyQ"]').classList.toggle('unavailable',!hasLauncher||ammo<=0);};}
