@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {LightingDirector,doorCoordinates,markerPosition} from '../src/immersion.js';
+for(const [r,type] of [[.1,'false'],[.6,'short'],[.9,'long'],[.99,'partial']])test('lighting event '+type,()=>{let d=new LightingDirector(()=>r);d.tick(1,0);assert(d.next>=22&&d.next<=65);d.tick(1,d.next);assert.equal(d.phase,'warning');const end=d.end;d.tick(1,end);assert.equal(d.phase,type==='false'?'idle':type==='partial'?'partial':'dark');if(type==='short'||type==='long'){assert(d.end-end>=5&&d.end-end<=30);d.tick(1,d.end);assert.equal(d.phase,'idle')}if(type==='partial'){assert(d.factor(end,false,0)<1);assert.equal(d.factor(end,false,1),1)} });
+test('rotation and clamped offscreen map markers',()=>{let p=markerPosition({x:-10,z:0},0,0,Math.PI/2,6,104);assert(Math.abs(p.x)<1e-6&&p.y===-60);p=markerPosition({x:100,z:0},0,0,0,6,104);assert.equal(p.x,104)});
+test('door plane transform handles perpendicular walls',()=>{let p=doorCoordinates({x:9,z:0,angle:Math.PI/2},9,1);assert(Math.abs(p.u+1)<1e-6&&Math.abs(p.v)<1e-6)});
+
+import {hingeLeaves,hingeAngle,hingeBlocked,collectCells} from '../src/immersion.js';
+test('ammo stacks above five',()=>{assert.equal(collectCells(5),7);assert.equal(collectCells(7),9);assert.equal(collectCells(0),2)});
+for(const width of [1.4,2.4,3.6,5])test('hinged door '+width,()=>{const d={x:0,z:0,angle:0,width,progress:0};assert(hingeBlocked(d,0,0));d.progress=1;assert(!hingeBlocked(d,0,0));for(const l of hingeLeaves(width)){assert.equal(Math.abs(hingeAngle(l,1)),Math.PI/2);assert(hingeBlocked(d,l.x,l.width/2))}});

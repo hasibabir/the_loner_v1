@@ -1,0 +1,11 @@
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {resolve} from 'node:path';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const read=p=>readFileSync(resolve(root,p),'utf8');
+let html=read('index.html'), code=read('src/campaign.js');
+const modules=['player','settings','ai','performance','assets','immersion'];
+const shared=modules.map(n=>read('src/'+n+'.js').replace(/^export\s+/gm,'')).join('\n');
+code=shared.replace("new URL('../assets/security-notice.svg',import.meta.url).href",JSON.stringify('data:image/svg+xml;base64,'+Buffer.from(read('assets/security-notice.svg')).toString('base64'))).replace("new URL('../assets/distant-impact.wav',import.meta.url).href",JSON.stringify('data:audio/wav;base64,'+readFileSync(resolve(root,'assets/distant-impact.wav')).toString('base64')))+'\n'+code.replace(/^import .* from '\.\/[^']+';\s*$/gm,'');
+html=html.replace('<link rel="stylesheet" href="./src/style.css">',()=>'<style>'+read('src/style.css')+'</style>').replace('<script type="module" src="./src/campaign.js"></script>',()=>'<script type="module">\n'+code.replace(/<\/script/gi,'<\\/script')+'\n</script>');
+mkdirSync(resolve(root,'portable'),{recursive:true});writeFileSync(resolve(root,'portable/index.html'),html);console.log('Portable build generated. Requires internet for Three.js CDN.');
