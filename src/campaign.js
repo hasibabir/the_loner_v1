@@ -14,7 +14,8 @@ import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const condition=new PlayerCondition(), motion=new Movement(), meter=new FrameMeter();let sprintAllowed=false;const touchDevice=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0&&/iPhone|iPad|Android/i.test(navigator.userAgent);let prefs={};try{prefs=readSettings(localStorage)}catch{};const scene=new T.Scene();scene.background=new T.Color(0x080b10);scene.fog=new T.FogExp2(0x080b10,.045);const camera=new T.PerspectiveCamera(75,innerWidth/innerHeight,.06,80);camera.rotation.order='YXZ';const renderer=new T.WebGLRenderer({antialias:!touchDevice});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(renderer.domElement);const ambient=new T.AmbientLight(0x9caabf,.25);scene.add(ambient);const solids=[],desks=[],items=[],lights=[];const mat=c=>new T.MeshStandardMaterial({color:c,roughness:.85});function box(x,y,z,w,h,d,c,solid=false){let m=new T.Mesh(new T.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);scene.add(m);if(solid)solids.push({x,z,w,d});return m}function wall(x,z,w,d){box(x,1.65,z,w,3.3,d,0x49515a,true)}box(0,-.12,0,30,.24,34,0x353b40);box(0,3.4,0,30,.2,34,0x555b60);wall(-15,0,.3,34);wall(15,0,.3,34);wall(0,-17,30,.3);wall(0,17,30,.3);for(let x=-12;x<=12;x+=3)for(let z=-15;z<=15;z+=3){box(x,.008,z,.018,.012,3,0x252a30);box(x,.009,z,3,.012,.018,0x252a30)}
 // Side rooms with open doorways
-for(let side of [-1,1]){let x=side*9;for(let z of [-12,0,12]){wall(x,z-3.4,.2,3.2);wall(x,z+3.4,.2,3.2);wall(side*12,z-6,6,.2);wall(side*12,z+6,6,.2)}}
+// Continuous side-room wall segments are built from explicit doorway intervals below.
+for(let side of [-1,1])for(let z of [-18,-6,6,18])if(Math.abs(z)<17)wall(side*12.7,z,4.6,.2);
 for(let x of [-5,0,5])for(let z of [-8,-2,4,10]){box(x,.83,z,2.8,.15,1.35,0x665c50,true);for(let dx of [-1.2,1.2])for(let dz of [-.5,.5])box(x+dx,.4,z+dz,.12,.8,.12,0x30343a);box(x,1.25,z-.35,.85,.55,.12,0x15191d);box(x,1.25,z-.28,.75,.43,.02,0x354c59);box(x,.95,z+.2,.65,.04,.23,0x22272c);box(x,.48,z+1.15,.65,.12,.65,0x242b32);box(x,.85,z+1.42,.65,.65,.12,0x242b32);box(x,1.12,z-.65,2.8,.48,.09,0x505b63);desks.push({x,z,w:2.8,d:1.35})}
 for(let x of [-12,0,12])for(let z of [-12,-4,4,12]){let l=new T.PointLight(0xc8e0ef,16,13,1.6);l.position.set(x,3.05,z);scene.add(l);lights.push(l);box(x,3.25,z,1.8,.07,.32,0xb3c5c9)}
 function sign(text,x,y,z){let c=document.createElement('canvas');c.width=512;c.height=128;let ctx=c.getContext('2d');ctx.fillStyle='#152525';ctx.fillRect(0,0,512,128);ctx.fillStyle='#b8e9c7';ctx.font='bold 42px Arial';ctx.textAlign='center';ctx.fillText(text,256,80);let m=new T.Mesh(new T.PlaneGeometry(3,.75),new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}));m.position.set(x,y,z);scene.add(m)}
@@ -259,7 +260,7 @@ piece(s*14.5,z-3.5,.6,2.2,2.2,woodM);for(let r=0;r<4;r++)for(let i=0;i<11;i++)ad
 piece(s*14.3,z+3,.9,.5,2.2,sofaM);add(office,BG(.25,.6,2.2),sofaM,s*14.62,.75,z+3);
 piece(s*13,z+3,.8,.45,1,woodM);
 piece(s*10.2,z-4.6,1.6,1.4,.6,steelM);for(let i=0;i<6;i++)add(office,BG(.3,.04,.03),trim,s*10.2+(i%2?.4:-.4),.35+(i>>1)*.42,z-4.28);
-piece(s*9.7,z+4.4,.5,.55,.5,woodM);for(let i=0;i<9;i++)add(office,new T.ConeGeometry(.09,R(.5,.9),5),leaf,s*9.7+R(-.15,.15),.85,z+4.4+R(-.15,.15),R(-.5,.5),0,R(-.5,.5))}
+piece(s*11.7,z+4.4,.5,.55,.5,woodM);for(let i=0;i<9;i++)add(office,new T.ConeGeometry(.09,R(.5,.9),5),leaf,s*11.7+R(-.15,.15),.85,z+4.4+R(-.15,.15),R(-.5,.5),0,R(-.5,.5))}
 nodes.clear();for(let x=-14;x<=14;x+=cell)for(let z=-16;z<=16;z+=cell)if(!blocked(x,z,.25))nodes.set(key(x,z),{x,z});
 bNodes.clear();for(let x=-11;x<=11;x+=.5)for(let z=47;z<=73;z+=.5)if(!bBlocked(x,z))bNodes.set(key(x,z),{x,z});
 for(const l of levels){l.nodes.clear();for(let x=-11;x<=11;x+=.5)for(let z=l.center-14;z<=l.center+14;z+=.5)if(!levelBlocked(l,x,z))l.nodes.set(key(x,z),{x,z})}
@@ -381,22 +382,33 @@ function lightingTick(n){const before=immersionLights.phase;const out=immersionL
 function lightFactor(i=0){return immersionLights.factor(elapsed,flashSafe,i)}
 const doors=[];let pendingExit=null,tutorialOpen=false,guideSeen='';
 function addDoor(parent,n,x,z,width,angle,exit=false){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=angle;parent.add(g);const material=M(exit?0x40564d:0x565c61);const leaves=hingeLeaves(width).map(spec=>{const pivot=new T.Group();pivot.position.set(spec.x,0,0);g.add(pivot);const center=-spec.side*spec.width/2;add(pivot,BG(spec.width-.08,2.48,.12),material,center,1.24,0);add(pivot,BG(spec.width-.18,.16,.15),trim,center,2.36,0);for(const face of [-1,1])add(pivot,BG(.24,.07,.11),trim,-spec.side*(spec.width-.25),1.02,face*.1);return {...spec,pivot}});for(const side of [-1,1])add(g,BG(.11,2.65,.24),trim,side*width/2,1.325,0);add(g,BG(width+.13,.15,.24),trim,0,2.6,0);const door={n,x,z,width,angle,leaves,exit,target:0,progress:0};doors.push(door);return door}
-// Actual side-room openings only; fill the original 3.6m gap around a 1.2m door.
-for(const side of [-1,1])for(const z of [-12,0,12]){addDoor(office,1,side*9,z,1.2,Math.PI/2);for(const offset of [-1.2,1.2])block(side*9,z+offset,.2,1.2,3.3,1.65,wallM);}
+// Build wall and door from the same interval, never place a partition across its gap.
+const officeDoorCenters=[-12,-6,0,6,12],roomDoorWidth=1.4;
+for(const side of [-1,1]){
+ const x=side*9;let edge=-16.85;
+ for(const z of officeDoorCenters){
+  const lo=z-roomDoorWidth/2,hi=z+roomDoorWidth/2;
+  if(lo>edge)block(x,(edge+lo)/2,.2,lo-edge,3.3,1.65,wallM);
+  addDoor(office,1,x,z,roomDoorWidth,Math.PI/2);
+  block(x,z,.2,roomDoorWidth,.65,2.975,wallM,false);
+  edge=hi;
+ }
+ if(edge<16.85)block(x,(edge+16.85)/2,.2,16.85-edge,3.3,1.65,wallM);
+}
 addDoor(office,1,2.9,12.2,1.4,0);
 // Each new partition is checked against existing obstacles before placement.
 function freeRect(list,x,z,w,d,pad=.3){return !list.some(b=>Math.abs(x-b.x)<(w+b.w)/2+pad&&Math.abs(z-b.z)<(d+b.d)/2+pad)}
 function addCover(parent,list,hides,x,z,w=1.8,d=1.05){if(!freeRect(list,x,z,w+.2,d+.2,.45))return false;add(parent,BG(w,.13,d),steelM,x,.84,z);for(const dx of [-w/2+.13,w/2-.13])for(const dz of [-d/2+.12,d/2-.12])add(parent,BG(.12,.78,.12),trim,x+dx,.39,z+dz);list.push({x,z,w,d});hides.push({x,z,w,d});add(parent,BG(w,.85,.1),cloth,x,1.32,z-d/2);list.push({x,z:z-d/2,w,d:.1});return true}
 function partition(parent,list,x,z,w,d){if(!freeRect(list,x,z,w,d,.45))return false;add(parent,BG(w,2.85,d),M(0x454d50),x,1.425,z);list.push({x,z,w,d});return true}
 // Keep the central spine clear, with more enclosed side bays and cross routes.
-for(const z of [50,56,63,68,72])for(const x of [-5,5,-2.8,2.8])if(!panels.some(p=>Math.hypot(x-p.x,z-p.z)<2.5))addCover(basement,basementSolids,bHides,x,z);
+for(const z of [50,56,63,68,72])for(const x of [-5,5,-2.8,2.8])if(!panels.some(p=>Math.hypot(x-p.x,z-p.z)<2.5)&&!(Math.abs(x)<4&&[54.5,66.5].some(d=>Math.abs(z-d)<1.6)))addCover(basement,basementSolids,bHides,x,z);
 for(const z of [54.5,66.5])for(const x of [-5.5,5.5])if(partition(basement,basementSolids,x,z,3.4,.18)){add(basement,BG(3.45,.12,.25),trim,x,2.8,z)}
 const archive=levels[0];for(const z of [98,102,106,110,114,118,122])for(const x of [-6,6,-3,3])if(!archive.tasks.some(p=>Math.hypot(x-p.x,z-p.z)<2.6)&&Math.hypot(x,z-123)>2.7&&!(Math.abs(x)<=3&&[102,110,118].some(d=>Math.abs(z-d)<1.5)))addCover(archive.group,archive.solids,archive.hides,x,z,1.65,1.05);
 for(const z of [105,115])for(const x of [-6,6])partition(archive.group,archive.solids,x,z,.18,3.1);
 // Archive main cross-corridor doors span the original 5 m gaps.
-for(const z of [102,110,118]){addDoor(archive.group,3,0,z,1.4,0);for(const side of [-1,1]){const x=side*1.6;add(archive.group,BG(1.8,3.2,.28),wallM,x,1.6,z);archive.solids.push({x,z,w:1.8,d:.28});}}
+for(const z of [102,110,118]){addDoor(archive.group,3,0,z,1.4,0);for(const side of [-1,1]){const x=side*1.6;add(archive.group,BG(1.8,3.2,.28),wallM,x,1.6,z);archive.solids.push({x,z,w:1.8,d:.28});}add(archive.group,BG(1.4,.55,.28),wallM,0,2.925,z);}
 // Basement service bay doors in open side passages, with solid frames / side panels.
-for(const z of [54.5,66.5]){addDoor(basement,2,0,z,1.4,0);for(const x of [-1.7,1.7])partition(basement,basementSolids,x,z,2,.18);}
+for(const z of [54.5,66.5]){addDoor(basement,2,0,z,1.4,0);for(const x of [-1.7,1.7]){add(basement,BG(2,3.2,.18),wallM,x,1.6,z);basementSolids.push({x,z,w:2,d:.18});}add(basement,BG(1.4,.55,.18),wallM,0,2.925,z);}
 officeGate.visible=false;gate.visible=false;for(const l of levels)l.doorMesh.visible=false;
 const exitDoors={1:addDoor(office,1,12,16.55,2.4,Math.PI,true),2:addDoor(basement,2,0,46.4,1.4,0,true),3:addDoor(archive.group,3,0,95.45,1.4,0,true),4:addDoor(levels[1].group,4,0,145.45,1.4,0,true)};
 function currentDoors(){return onRoof?[]:doors.filter(d=>d.n===chapter)}
